@@ -11,6 +11,27 @@ join **any part of that route**. Seats are counted per stretch of road, and the 
 
 ---
 
+## About the project
+RideH4 – Shared Journey Platform connects people travelling towards the same destination or along similar routes. It allows users to create rides, discover available journeys, join existing rides and share travel expenses.
+
+**Problem statement.** Many people travel along similar routes but travel independently, resulting in higher individual transportation costs and underutilisation of available vehicle capacity. RideH4 aims to provide a common platform where travellers can connect and coordinate shared journeys.
+
+**Objectives**
+- Allow users to register and log in.
+- Enable users to create and publish rides.
+- Allow travellers to search for available rides.
+- Enable users to join existing rides.
+- Manage passenger capacity.
+- Calculate and display individual cost shares.
+
+**Main modules:** 1. Frontend and User Interface · 2. Ride Creation and Management · 3. Authentication and Database · 4. Ride Joining and Cost Sharing
+
+**Technology stack:** Next.js and React (frontend and backend), Supabase PostgreSQL (database), Supabase Auth (authentication), Git and GitHub (version control), Vercel (hosting).
+
+**Project team:** four-member FY B.Tech Computer Engineering project group.
+
+---
+
 ## Contents
 1. [What is in this folder](#1-what-is-in-this-folder)
 2. [Requirements](#2-requirements)
