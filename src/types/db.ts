@@ -19,7 +19,8 @@ export type NotificationType =
   | "ride_confirmed"
   | "ride_reopened"
   | "ride_completed"
-  | "system";
+  | "system"
+  | "live_location";
 
 export type RideRow = {
   id: string;

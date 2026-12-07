@@ -16,6 +16,8 @@ import { StatusActions } from "@/components/rides/StatusActions";
 import { CostSplitCard } from "@/components/rides/CostSplitCard";
 import { RouteTimeline } from "@/components/rides/RouteTimeline";
 import { RouteMap } from "@/components/map/RouteMap";
+import { LiveLocationCard } from "@/components/map/LiveLocationCard";
+import { getRideLocation } from "@/lib/db/location";
 import { routePoints } from "@/lib/db/places";
 import { Alert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
@@ -114,6 +116,9 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   const estimate = !isPublisher && !mySeat ? await estimateContribution(id, part[0], part[1], seats) : null;
 
   const now = nowInIndia();
+  const activeTrip = ["open", "full", "confirmed"].includes(ride.status);
+  const liveRole: "driver" | "passenger" | null = !activeTrip ? null : isPublisher ? "driver" : mySeat ? "passenger" : null;
+  const liveInitial = liveRole ? await getRideLocation(id) : null;
   const upcoming = `${ride.departure_date} ${ride.departure_time.slice(0, 5)}` > `${now.date} ${now.time}`;
   const canChange = isPublisher && ["open", "full"].includes(ride.status) && upcoming;
   // Part 15: status management (confirm, reopen, complete, cancel) for the publisher
@@ -330,6 +335,16 @@ export default async function RidePage({ params, searchParams }: { params: Promi
               <RouteTimeline points={points} freeSeats={free.length ? free : undefined} totalSeats={ride.total_seats} highlight={isPublisher ? undefined : part} />
             </div>
           </Card>
+
+          {liveRole ? (
+            <LiveLocationCard
+              rideId={id}
+              role={liveRole}
+              driverName={ride.publisher_name}
+              points={mapPoints}
+              initial={liveInitial}
+            />
+          ) : null}
 
           {/* A cancelled journey has no seats or shares left to show; its history keeps the estimate. */}
           {seatSummary && ride.status !== "cancelled" ? (
