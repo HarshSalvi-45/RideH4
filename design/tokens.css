@@ -1,0 +1,90 @@
+/* RideH4 design tokens — v1.0
+   The single source for colour, type, spacing, radius, shadow and motion.
+   Every page and component reads these variables; never hard-code values. */
+
+@import url("https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap");
+
+:root {
+  /* Brand: navy */
+  --navy-950: #071230;
+  --navy-900: #0B1B3D;  /* primary brand, headings, header and footer */
+  --navy-800: #13275A;
+  --navy-700: #1C3A7A;
+
+  /* Accent: restrained blue */
+  --blue-700: #1A4DB8;  /* primary button hover */
+  --blue-600: #1F5BD8;  /* primary button, links (5.9:1 on white) */
+  --blue-500: #2F6BED;  /* focus ring, route line, charts */
+  --blue-200: #C7D7FB;
+  --blue-50:  #EEF3FE;  /* selected and info backgrounds */
+
+  /* Neutrals */
+  --white:    #FFFFFF;
+  --gray-25:  #FAFBFD;
+  --gray-50:  #F5F7FB;  /* page background */
+  --gray-100: #EBEEF5;  /* subtle fills, skeletons */
+  --gray-200: #DDE2EC;  /* borders */
+  --gray-300: #C3CCDE;  /* strong borders, disabled */
+  --gray-500: #5B6478;  /* secondary text (5.9:1 on white) */
+  --gray-700: #344054;  /* body text alt */
+
+  /* Status (text on tint ≥ 4.5:1) */
+  --success-600: #15803D; --success-50: #ECFDF3;
+  --warning-600: #B45309; --warning-50: #FFF7E6;
+  --error-600:   #C2261D; --error-50:   #FEF0EF;
+  --info-600:    #1F5BD8; --info-50:    #EEF3FE;
+
+  /* Semantic aliases: use these in components */
+  --bg: var(--gray-50);
+  --surface: var(--white);
+  --surface-sunken: var(--gray-100);
+  --text: var(--navy-900);
+  --text-muted: var(--gray-500);
+  --text-on-brand: var(--white);
+  --text-on-brand-muted: #C3CCDE;
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --primary: var(--blue-600);
+  --primary-hover: var(--blue-700);
+  --focus: var(--blue-500);
+
+  /* Typography */
+  --font-display: "Sora", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-12: 0.75rem;  --fs-14: 0.875rem; --fs-16: 1rem;    --fs-18: 1.125rem;
+  --fs-20: 1.25rem;  --fs-24: 1.5rem;   --fs-30: 1.875rem; --fs-36: 2.25rem; --fs-48: 3rem;
+  --lh-tight: 1.15; --lh-snug: 1.35; --lh-body: 1.55;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+
+  /* Spacing: 4 px base */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px; --sp-5: 20px;
+  --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+
+  /* Radius */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-pill: 999px;
+
+  /* Shadows (navy-tinted, subtle) */
+  --sh-sm: 0 1px 2px rgba(11,27,61,.06), 0 1px 3px rgba(11,27,61,.08);
+  --sh-md: 0 4px 12px rgba(11,27,61,.08), 0 2px 4px rgba(11,27,61,.05);
+  --sh-lg: 0 16px 40px rgba(11,27,61,.14);
+
+  /* Layout */
+  --container: 1200px;
+  --header-h: 64px;
+  --bottom-nav-h: 64px;
+  --touch: 44px;
+
+  /* Motion */
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms;
+
+  /* Layers */
+  --z-header: 50; --z-bottom-nav: 50; --z-overlay: 90; --z-modal: 100; --z-toast: 110;
+}
+
+/* Breakpoints (use in media queries)
+   mobile: < 600px  | tablet: 600–1023px | desktop: ≥ 1024px | wide: ≥ 1280px */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

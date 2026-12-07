@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/*
+  RideH4 design tokens for Tailwind CSS v4.
+  These mirror design/tokens.css and documentation/02-design-system.md.
+  The default Tailwind palette is removed on purpose: only RideH4 colours exist,
+  so pages cannot drift from the design system.
+*/
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-navy-950: #071230;
+  --color-navy-900: #0b1b3d;
+  --color-navy-800: #13275a;
+  --color-navy-700: #1c3a7a;
+
+  --color-blue-700: #1a4db8;
+  --color-blue-600: #1f5bd8;
+  --color-blue-500: #2f6bed;
+  --color-blue-200: #c7d7fb;
+  --color-blue-50: #eef3fe;
+
+  --color-gray-25: #fafbfd;
+  --color-gray-50: #f5f7fb;
+  --color-gray-100: #ebeef5;
+  --color-gray-200: #dde2ec;
+  --color-gray-300: #c3ccde;
+  --color-gray-500: #5b6478;
+  --color-gray-700: #344054;
+
+  --color-success-600: #15803d;
+  --color-success-50: #ecfdf3;
+  --color-warning-600: #b45309;
+  --color-warning-50: #fff7e6;
+  --color-error-600: #c2261d;
+  --color-error-50: #fef0ef;
+  --color-info-600: #1f5bd8;
+  --color-info-50: #eef3fe;
+
+  /* Breakpoints: tablet 600, desktop 1024, wide 1280 */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-sm: 0 1px 2px rgb(11 27 61 / 0.06), 0 1px 3px rgb(11 27 61 / 0.08);
+  --shadow-md: 0 4px 12px rgb(11 27 61 / 0.08), 0 2px 4px rgb(11 27 61 / 0.05);
+  --shadow-lg: 0 16px 40px rgb(11 27 61 / 0.14);
+
+  --ease-brand: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --animate-shimmer: shimmer 1.4s ease infinite;
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* Fonts come from next/font (see src/app/layout.tsx) */
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-sora), var(--font-inter), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color: var(--color-navy-900);
+    background: var(--color-gray-50);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 80px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgb(47 107 237 / 0.45);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
