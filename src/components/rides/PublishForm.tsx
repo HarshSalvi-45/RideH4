@@ -392,10 +392,12 @@ export function PublishForm() {
 
               {routeCoords.some(Boolean) ? (
                 <RouteMap
-                  points={route.map((name, i) => {
-                    const c = routeCoords[i];
-                    return c ? { name, ...c } : null;
-                  })}
+                  points={route
+                    .map((name, i) => {
+                      const c = routeCoords[i];
+                      return name ? (c ? { name, ...c } : null) : undefined;
+                    })
+                    .filter((p) => p !== undefined)}
                   label="Map preview of your route"
                 />
               ) : null}
