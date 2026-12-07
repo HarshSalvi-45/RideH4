@@ -294,14 +294,14 @@ export async function getMyRequestForRide(rideId: string, userId: string): Promi
 export async function getMyParticipation(
   rideId: string,
   userId: string,
-): Promise<{ pickup_index: number; dropoff_index: number; seats: number; agreed_contribution_paise: number } | null> {
+): Promise<{ id: string; pickup_index: number; dropoff_index: number; seats: number; agreed_contribution_paise: number } | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("ride_participants")
-    .select("pickup_index, dropoff_index, seats, agreed_contribution_paise")
+    .select("id, pickup_index, dropoff_index, seats, agreed_contribution_paise")
     .eq("ride_id", rideId)
     .eq("passenger_id", userId)
     .eq("status", "confirmed")
     .maybeSingle();
-  return (data as { pickup_index: number; dropoff_index: number; seats: number; agreed_contribution_paise: number } | null) ?? null;
+  return (data as { id: string; pickup_index: number; dropoff_index: number; seats: number; agreed_contribution_paise: number } | null) ?? null;
 }

@@ -18,6 +18,9 @@ import { RouteTimeline } from "@/components/rides/RouteTimeline";
 import { RouteMap } from "@/components/map/RouteMap";
 import { LiveLocationCard } from "@/components/map/LiveLocationCard";
 import { getRideLocation } from "@/lib/db/location";
+import { getRidePayments } from "@/lib/db/payments";
+import { razorpayConfig } from "@/lib/payments/razorpay";
+import { PassengerPaymentCard, PublisherPaymentsCard } from "@/components/payments/PaymentCard";
 import { routePoints } from "@/lib/db/places";
 import { Alert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
@@ -119,6 +122,24 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   const activeTrip = ["open", "full", "confirmed"].includes(ride.status);
   const liveRole: "driver" | "passenger" | null = !activeTrip ? null : isPublisher ? "driver" : mySeat ? "passenger" : null;
   const liveInitial = liveRole ? await getRideLocation(id) : null;
+  // Payments (Razorpay test mode): passengers pay their agreed share; the publisher sees who paid
+  const showPayments = ride.status !== "cancelled" && (isPublisher || Boolean(mySeat));
+  const payments = showPayments ? await getRidePayments(id) : [];
+  let payPassengers: { participantId: string; name: string; amountPaise: number }[] = [];
+  if (showPayments && isPublisher) {
+    const supabase = await createClient();
+    const { data: parts } = await supabase
+      .from("ride_participants")
+      .select("id, passenger_id, agreed_contribution_paise")
+      .eq("ride_id", id)
+      .eq("status", "confirmed");
+    const list = (parts ?? []) as { id: string; passenger_id: string; agreed_contribution_paise: number }[];
+    if (list.length) {
+      const { data: people } = await supabase.from("public_profiles").select("id, display_name").in("id", list.map((p) => p.passenger_id));
+      const nm = new Map(((people ?? []) as { id: string; display_name: string }[]).map((p) => [p.id, p.display_name]));
+      payPassengers = list.map((p) => ({ participantId: p.id, name: nm.get(p.passenger_id) ?? "A passenger", amountPaise: p.agreed_contribution_paise }));
+    }
+  }
   const upcoming = `${ride.departure_date} ${ride.departure_time.slice(0, 5)}` > `${now.date} ${now.time}`;
   const canChange = isPublisher && ["open", "full"].includes(ride.status) && upcoming;
   // Part 15: status management (confirm, reopen, complete, cancel) for the publisher
@@ -345,6 +366,19 @@ export default async function RidePage({ params, searchParams }: { params: Promi
               initial={liveInitial}
             />
           ) : null}
+
+          {showPayments && mySeat && current ? (
+            <PassengerPaymentCard
+              rideId={id}
+              configured={razorpayConfig() !== null}
+              amountPaise={mySeat.agreed_contribution_paise}
+              paid={payments.find((p) => p.participant_id === mySeat.id) ?? null}
+              payerName={current.profile.full_name}
+              payerEmail={current.email}
+              destination={ride.destination}
+            />
+          ) : null}
+          {showPayments && isPublisher ? <PublisherPaymentsCard payments={payments} passengers={payPassengers} /> : null}
 
           {/* A cancelled journey has no seats or shares left to show; its history keeps the estimate. */}
           {seatSummary && ride.status !== "cancelled" ? (
