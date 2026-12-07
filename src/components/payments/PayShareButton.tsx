@@ -26,11 +26,12 @@ function loadCheckout(): Promise<boolean> {
 }
 
 /** Opens Razorpay Checkout (test mode) for the passenger's agreed share. */
-export function PayShareButton({ rideId, amountPaise, payerName, payerEmail, destination }: {
+export function PayShareButton({ rideId, amountPaise, payerName, payerEmail, payerMobile, destination }: {
   rideId: string;
   amountPaise: number;
   payerName: string;
   payerEmail: string;
+  payerMobile: string | null;
   destination: string;
 }) {
   const router = useRouter();
@@ -58,7 +59,7 @@ export function PayShareButton({ rideId, amountPaise, payerName, payerEmail, des
       currency: "INR",
       name: "RideH4 (test mode)",
       description: `Your share of the journey to ${destination}`,
-      prefill: { name: payerName, email: payerEmail },
+      prefill: { name: payerName, email: payerEmail, ...(payerMobile ? { contact: payerMobile } : {}) },
       notes: { ride_id: rideId },
       theme: { color: "#2563eb" },
       modal: { ondismiss: () => setBusy(false) },
@@ -66,8 +67,10 @@ export function PayShareButton({ rideId, amountPaise, payerName, payerEmail, des
         const done = await confirmPaymentAction(rideId, r.razorpay_order_id, r.razorpay_payment_id, r.razorpay_signature);
         setBusy(false);
         if (done.ok) {
-          setMsg({ tone: "success", text: "Payment successful (test mode)." });
+          setMsg({ tone: "success", text: "Payment successful (test mode). Updating…" });
           router.refresh();
+          // Make sure the card shows the recorded payment even if the refresh is cached
+          setTimeout(() => window.location.reload(), 1200);
         } else setMsg({ tone: "error", text: done.error });
       },
     });

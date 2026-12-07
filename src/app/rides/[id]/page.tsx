@@ -375,6 +375,7 @@ export default async function RidePage({ params, searchParams }: { params: Promi
               paid={payments.find((p) => p.participant_id === mySeat.id) ?? null}
               payerName={current.profile.full_name}
               payerEmail={current.email}
+              payerMobile={current.profile.mobile ?? null}
               destination={ride.destination}
             />
           ) : null}

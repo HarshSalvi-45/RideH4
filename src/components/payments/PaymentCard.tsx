@@ -14,6 +14,7 @@ export function PassengerPaymentCard(props: {
   paid: PaymentRow | null;
   payerName: string;
   payerEmail: string;
+  payerMobile: string | null;
   destination: string;
 }) {
   return (
@@ -35,6 +36,7 @@ export function PassengerPaymentCard(props: {
             amountPaise={props.amountPaise}
             payerName={props.payerName}
             payerEmail={props.payerEmail}
+            payerMobile={props.payerMobile}
             destination={props.destination}
           />
         </>
