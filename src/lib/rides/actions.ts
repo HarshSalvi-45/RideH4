@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { savePlaces } from "@/lib/db/places";
 import { cancelRide, changeRideStatus, publishRide, updateRide } from "@/lib/db/rides";
 import type { FormState } from "@/types";
 import type { VehicleCategory } from "@/types/db";
@@ -18,6 +19,17 @@ import {
 } from "./validation";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseCoords(raw: unknown): Record<string, { lat: number; lng: number }> {
+  const out: Record<string, { lat: number; lng: number }> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 12)) {
+    const lat = Number((v as { lat?: unknown })?.lat);
+    const lng = Number((v as { lng?: unknown })?.lng);
+    if (k.length <= 80 && Number.isFinite(lat) && Number.isFinite(lng)) out[k] = { lat, lng };
+  }
+  return out;
+}
 
 function parseDraft(raw: unknown): PublishDraft | null {
   if (typeof raw !== "string" || raw.length > 10_000) return null;
@@ -35,6 +47,7 @@ function parseDraft(raw: unknown): PublishDraft | null {
       seats: Number(d.seats),
       costRupees: str(d.costRupees),
       description: str(d.description),
+      coords: parseCoords(d.coords),
     };
   } catch {
     return null;
@@ -54,6 +67,11 @@ export async function publishRideAction(_prev: FormState, formData: FormData): P
 
   const result = await publishRide(toPublishInput(draft));
   if (!result.ok) return { status: "error", message: result.error };
+
+  // Map locations are optional extras: a failure here never blocks publishing
+  if (draft.coords && Object.keys(draft.coords).length) {
+    await savePlaces(draft.coords, [draft.origin, ...draft.stops, draft.destination]).catch(() => undefined);
+  }
 
   revalidatePath("/dashboard");
   redirect(`/rides/${result.data}?published=1`);

@@ -1,7 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, CirclePlus, MapPin, Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CirclePlus, Map as MapIcon, MapPin, Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { PlacePicker } from "@/components/map/PlacePicker";
+import { RouteMap } from "@/components/map/RouteMap";
+import { coordsOf, nameKey } from "@/lib/geo/coords";
+import { roadRoute } from "@/lib/geo/osrm";
+import type { LatLng } from "@/lib/geo/types";
 import { useFieldErrors } from "@/components/auth/useFieldErrors";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -64,6 +69,9 @@ export function PublishForm() {
   const [description, setDescription] = useState("");
   const [now, setNow] = useState<{ date: string; time: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [picked, setPicked] = useState<Record<string, LatLng>>({});
+  const [roadKm, setRoadKm] = useState<Record<string, number>>({});
+  const [picking, setPicking] = useState<{ field: string; label: string; set: (v: string) => void; current: string } | null>(null);
 
   // Route, distances and the draft the server receives
   const route = routeOf({ origin, destination, stops: stops.map((s) => s.name) });
@@ -71,9 +79,13 @@ export function PublishForm() {
     const to = route[i + 1] ?? "";
     const typed = kmTyped[pairKey(from, to)];
     if (typed !== undefined) return typed;
+    const road = roadKm[pairKey(from, to)];
+    if (road) return String(road);
     const s = suggestKm(from, to);
     return s ? String(s) : "";
   });
+  const routeCoords = route.map((name) => coordsOf(name, picked));
+  const coordsSig = JSON.stringify(routeCoords);
   const draft: PublishDraft = {
     origin,
     destination,
@@ -85,6 +97,7 @@ export function PublishForm() {
     seats,
     costRupees,
     description,
+    coords: Object.fromEntries(route.map((n) => [nameKey(n), picked[nameKey(n)]]).filter(([, c]) => c)),
   };
   const routeKm = totalKm(segmentKm);
   const kmOk = Number.isFinite(routeKm) && routeKm > 0;
@@ -111,6 +124,7 @@ export function PublishForm() {
         if (Number.isInteger(d.seats)) setSeats(Math.min(MAX_SEATS, Math.max(1, d.seats)));
         if (typeof d.costRupees === "string") setCostRupees(d.costRupees);
         if (typeof d.description === "string") setDescription(d.description);
+        if (d.picked && typeof d.picked === "object") setPicked(d.picked);
       }
     } catch {
       /* storage unavailable: start fresh */
@@ -123,12 +137,36 @@ export function PublishForm() {
     try {
       sessionStorage.setItem(
         DRAFT_KEY,
-        JSON.stringify({ origin, destination, stops: stops.map((s) => s.name), kmTyped, date, time, vehicle, seats, costRupees, description }),
+        JSON.stringify({ origin, destination, stops: stops.map((s) => s.name), kmTyped, date, time, vehicle, seats, costRupees, description, picked }),
       );
     } catch {
       /* ignore */
     }
-  }, [loaded, origin, destination, stops, kmTyped, date, time, vehicle, seats, costRupees, description]);
+  }, [loaded, origin, destination, stops, kmTyped, date, time, vehicle, seats, costRupees, description, picked]);
+
+  // Road distances from OpenStreetMap when every place on the route has a location
+  useEffect(() => {
+    const pts = JSON.parse(coordsSig) as (LatLng | null)[];
+    if (pts.length < 2 || pts.some((p) => !p)) return;
+    let stale = false;
+    const t = setTimeout(() => {
+      roadRoute(pts as LatLng[]).then((r) => {
+        if (stale || !r || r.legsKm.length !== pts.length - 1) return;
+        setRoadKm((m) => {
+          const next = { ...m };
+          r.legsKm.forEach((km, i) => {
+            if (km > 0) next[pairKey(route[i] ?? "", route[i + 1] ?? "")] = Math.max(1, Math.round(km));
+          });
+          return next;
+        });
+      });
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coordsSig]);
 
   // Server said something is wrong: go to the first step with an error
   useEffect(() => {
@@ -211,8 +249,17 @@ export function PublishForm() {
           autoComplete="off"
           aria-invalid={errors[field] ? true : undefined}
           aria-describedby={errors[field] ? `${id}-${field}-err` : undefined}
-          className={inputClasses(Boolean(errors[field]), "pl-10")}
+          className={inputClasses(Boolean(errors[field]), "pl-10 pr-12")}
         />
+        <button
+          type="button"
+          onClick={() => setPicking({ field, label, set: onChange, current: value })}
+          aria-label={`Choose ${label.toLowerCase()} on the map`}
+          title="Choose on map"
+          className="absolute top-0 right-0 grid size-12 place-items-center rounded-r-md text-blue-600 hover:bg-blue-50"
+        >
+          <MapIcon aria-hidden="true" className="size-5" />
+        </button>
       </div>
       <FieldError id={`${id}-${field}-err`} message={errors[field]} />
     </div>
@@ -300,7 +347,7 @@ export function PublishForm() {
               <div className="rounded-md bg-gray-50 p-4">
                 <h3 className="font-sans text-[15px] font-semibold">Distances</h3>
                 <p className="mt-0.5 text-[13px] text-gray-500">
-                  Suggested from approximate road distances (sample values). Change them if you know better.
+                  Filled in from OpenStreetMap road routes when every place has a location (otherwise a rough estimate). Change them if you know better.
                 </p>
                 <div className="mt-3 grid gap-3">
                   {route.slice(0, -1).map((from, i) => {
@@ -312,7 +359,11 @@ export function PublishForm() {
                       <div key={`${key}-${i}`} className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-3">
                         <label htmlFor={`${id}-${field}`} className="min-w-0 text-sm">
                           <span className="font-medium">{from || "Start"}</span> → <span className="font-medium">{to || "Destination"}</span>
-                          {suggested && kmTyped[key] === undefined ? <span className="ml-1.5 text-xs text-gray-500">suggested</span> : null}
+                          {kmTyped[key] === undefined && roadKm[key] ? (
+                            <span className="ml-1.5 text-xs text-gray-500">road distance</span>
+                          ) : suggested && kmTyped[key] === undefined ? (
+                            <span className="ml-1.5 text-xs text-gray-500">estimate</span>
+                          ) : null}
                         </label>
                         <div className="relative">
                           <input
@@ -338,6 +389,16 @@ export function PublishForm() {
                 </p>
                 <FieldError id={`${id}-route-err`} message={errors.route} />
               </div>
+
+              {routeCoords.some(Boolean) ? (
+                <RouteMap
+                  points={route.map((name, i) => {
+                    const c = routeCoords[i];
+                    return c ? { name, ...c } : null;
+                  })}
+                  label="Map preview of your route"
+                />
+              ) : null}
             </fieldset>
           ) : null}
 
@@ -556,6 +617,18 @@ export function PublishForm() {
           </dl>
         </aside>
       </div>
+      {picking ? (
+        <PlacePicker
+          title={`Choose ${picking.label.toLowerCase()} on the map`}
+          initial={coordsOf(picking.current, picked)}
+          onClose={() => setPicking(null)}
+          onChoose={(name, at) => {
+            setPicked((m) => ({ ...m, [nameKey(name)]: at }));
+            picking.set(name);
+            setField(picking.field, undefined);
+          }}
+        />
+      ) : null}
     </form>
   );
 }

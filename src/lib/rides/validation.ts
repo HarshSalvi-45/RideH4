@@ -25,6 +25,8 @@ export type PublishDraft = {
   seats: number;
   costRupees: string;
   description: string;
+  /** Map locations the publisher picked, keyed by lower-case place name (optional). */
+  coords?: Record<string, { lat: number; lng: number }>;
 };
 
 /** Current date and time in India: { date: "2026-12-06", time: "13:55" }. */

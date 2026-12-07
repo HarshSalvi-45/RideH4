@@ -15,6 +15,8 @@ import { JourneyStatusTimeline } from "@/components/rides/JourneyStatusTimeline"
 import { StatusActions } from "@/components/rides/StatusActions";
 import { CostSplitCard } from "@/components/rides/CostSplitCard";
 import { RouteTimeline } from "@/components/rides/RouteTimeline";
+import { RouteMap } from "@/components/map/RouteMap";
+import { routePoints } from "@/lib/db/places";
 import { Alert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card, CardTitle } from "@/components/ui/Card";
@@ -85,13 +87,14 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   }));
 
   // Viewer's own request / seat (a passenger can only ever see their own)
-  const [summary, seatsRes, myRequest, mySeat, seatSummary, costSplit] = await Promise.all([
+  const [summary, seatsRes, myRequest, mySeat, seatSummary, costSplit, mapPoints] = await Promise.all([
     getPublisherSummary(ride.publisher_id),
     getSegmentSeats(id),
     current && !isPublisher ? getMyRequestForRide(id, current.id) : Promise.resolve(null),
     current && !isPublisher ? getMyParticipation(id, current.id) : Promise.resolve(null),
     getSeatSummary(id),
     getCostSplit(id),
+    routePoints(names),
   ]);
   const free = seatsRes.ok ? seatsRes.data.map((s) => s.free) : [];
   const maxBooked = seatsRes.ok ? Math.max(0, ...seatsRes.data.map((s) => s.booked)) : 0;
@@ -318,6 +321,9 @@ export default async function RidePage({ params, searchParams }: { params: Promi
             </p>
             <div className="mt-4">
               <RouteStrip names={names} highlight={isPublisher ? undefined : part} />
+            </div>
+            <div className="mt-5">
+              <RouteMap points={mapPoints} highlight={isPublisher ? undefined : part} label={`Map of the route from ${names[0]} to ${names[last]}`} />
             </div>
             <div className="mt-6 border-t border-gray-200 pt-5">
               <p className="mb-4 text-sm font-semibold text-gray-700">Stops in order, with free seats on each stretch</p>
