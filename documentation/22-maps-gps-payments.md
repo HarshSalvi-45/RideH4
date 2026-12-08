@@ -4,6 +4,7 @@ Added on 7–8 December 2026, after the Part 20 handover. Live site: https://rid
 
 ## Hosting
 - Code on GitHub (`HarshSalvi-45/RideH4`), deployed by **Vercel** (Hobby plan). Every upload to GitHub rebuilds the site in about 2 minutes.
+- `vercel.json` runs the server functions in Mumbai (`bom1`), next to the Supabase database (`ap-south-1`). With the default US region a journey page took about 6 seconds because every database call crossed the world.
 - Vercel settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public), and the secrets `RAZORPAY_KEY_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` (server only, entered by the owner).
 - Supabase *Authentication → URL Configuration*: Site URL `https://rideh4.vercel.app`; redirect URLs for the live site and `http://localhost:3000`.
 

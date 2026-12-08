@@ -30,5 +30,15 @@ Migration: `supabase/migrations/20261208090000_trust_and_safety.sql`. Database t
 - A Content-Security-Policy is sent in production, allowing only RideH4 itself, Supabase, OpenStreetMap, the Leaflet files on unpkg and Razorpay.
 - `robots.txt` and `sitemap.xml` list the public pages for search engines; private pages are excluded.
 
+## Tested on the live site (8 Dec 2026)
+| Check | Result |
+|---|---|
+| Part 22 database tests 134–147 on the live project | 14 / 14 pass |
+| Kunal rates Aditi 5 stars with a review on a completed journey | Pass: "Thanks! Your rating was saved." |
+| Aditi accepted on a 10:30 pm journey sees her ride OTP | Pass |
+| Kunal enters a wrong OTP, then the right one | Pass: "Wrong code", then "On board" |
+| Safety card (Call 112, Share my trip) shown near departure | Pass |
+| Map, road route and sitemap.xml with the new security policy | Pass |
+
 ## Still not included
 - SMS/email notifications and ID/licence verification (need paid outside services), real-money payments (need KYC), background GPS when the page is closed.
