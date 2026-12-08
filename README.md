@@ -5,9 +5,9 @@
 RideH4 lets a member publish a journey they are already making (for example Pune → Satara → Karad → Sangli) and lets other members
 join **any part of that route**. Seats are counted per stretch of road, and the trip cost is shared as an estimate.
 
-> **Demonstration prototype.** All users and journeys are fictional. RideH4 has **no real payments, no GPS or live tracking,
-> no SMS/email/push notifications, and no real transport service**. Costs are simulated estimates. It is not suitable for
-> real-world transport operations.
+> **Demonstration prototype.** All users and journeys are fictional. Live site: **https://rideh4.vercel.app** (Vercel + Supabase).
+> Maps use OpenStreetMap; live location uses the browser's GPS; online payment uses **Razorpay in test mode only (no real money)**.
+> There are no SMS/email/push notifications and no real transport service. It is not suitable for real-world transport operations.
 
 ---
 
@@ -116,6 +116,9 @@ Then follow **section 4** to create the database and fill in `.env.local`.
    | 10 | `20261206080000_notifications_history.sql` | Notification updates |
    | 11 | `20261206090000_admin_dashboard.sql` | Administrator dashboard and moderation |
    | 12 | `20261206100000_security_hardening.sql` | Security fixes from the audit |
+   | 13 | `20261207090000_map_places.sql` | Saved map locations for picked places |
+   | 14 | `20261207100000_live_location.sql` | Live location sharing |
+   | 15 | `20261207110000_payments.sql` | Razorpay test-mode payment records |
 
    If the editor warns about "destructive operations", that is expected (the files replace functions and policies); choose *Run*.
 4. **Auth settings** (*Authentication → Providers → Email*): keep Email enabled. For a classroom demo you may turn **off** "Confirm email" so new accounts can log in immediately (fictional addresses cannot receive mail).
@@ -192,6 +195,8 @@ The step-by-step presentation script is in `documentation/20-demo-script.md`.
 | `design/style-guide.html` | Visual style guide (open in a browser) |
 
 ## 10. Simulated and unfinished functionality
-- **Simulated:** cost contributions (estimates only, no money is collected or transferred), distances (approximate sample values), all users and journeys.
-- **Not included:** online payments, GPS/live location or maps, SMS/email/push notifications (notifications are in-app only), identity or driver verification, ratings and reviews, real deployment on the internet.
+- **Real (added in Part 21):** route maps and place picking (OpenStreetMap, Leaflet), road distances (public OSRM demo server), live location shared from the driver's browser GPS, online payment of a passenger's agreed share through **Razorpay test mode**, and hosting on Vercel.
+- **Simulated / limited:** payments use test mode only (no real money; live keys are refused by the code), all users and journeys are fictional, the free map and routing services have no uptime guarantee (the app falls back to straight lines and estimates).
+- **Not included:** refunds, payouts to drivers, SMS/email/push notifications (in-app only), identity or driver verification, ratings and reviews.
+- Details: `documentation/22-maps-gps-payments.md`.
 - See *Known limitations* and *Future enhancements* in `documentation/21-project-handover.md`.

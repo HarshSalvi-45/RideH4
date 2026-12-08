@@ -128,15 +128,15 @@ All 10 steps passed. RideH4 allows *Mark as completed* only after the departure 
 
 ## 8. Known limitations
 **Simulated or not included (by design for a college prototype)**
-- No real payments, UPI or wallets: contributions are estimates; RideH4 never collects or transfers money.
-- No GPS, maps, live tracking or live routing: distances are approximate sample values entered or suggested from a fixed table.
+- *Updated in Part 21 (8 Dec 2026):* maps, road distances, live GPS location and Razorpay **test-mode** payments were added, and the site is hosted at https://rideh4.vercel.app. See `22-maps-gps-payments.md`.
+- Payments run in Razorpay test mode only: no real money, no refunds or payouts to drivers.
+- Maps and road distances use free public OpenStreetMap services with no uptime guarantee; the app falls back to straight lines and estimates.
 - Notifications are in-app only: no SMS, email or push messages.
 - No identity, licence or vehicle verification; no ratings or reviews; no emergency or safety features.
-- Not deployed on the internet; runs on a local computer with a cloud Supabase database. **Not suitable for real-world transport operations.**
+- Hosted on free tiers (Vercel Hobby, Supabase Free). **Not suitable for real-world transport operations.**
 
 **Planned in the requirements but not built**
 - Ratings after a trip (FR-V, priority "could").
-- Simulated "marked as paid" contribution status.
 - Administrator management of places/distances and settings, and one-click reset of sample data (FR-D4, D5, D7).
 - Time-based expiry: pending requests become `expired` only when the publisher marks the journey completed; nothing expires automatically when a date passes, and past journeys stay "Published" until the publisher completes or cancels them.
 
@@ -150,10 +150,9 @@ All 10 steps passed. RideH4 allows *Mark as completed* only after the departure 
 ## 9. Future enhancement suggestions
 | Priority | Enhancement | Benefit |
 |---|---|---|
-| High | Deploy to a hosting service (e.g. Vercel) with a production build, CSP and rate limiting | Real URL for testing with classmates |
-| High | Maps and geocoding (place search, route distance from a routing API) | Accurate distances and fewer spelling problems |
+| High | Content-Security-Policy header and rate limiting on the live site | Security now that it is public |
+| High | Refunds when a paid passenger cancels; live Razorpay with KYC and payouts (Route) | A complete payment loop |
 | High | Ratings and reviews after completed journeys | Trust between members |
-| Medium | Simulated payment status (pending / marked paid), later a UPI payment link | Closes the cost-sharing loop |
 | Medium | Email or SMS notifications for accepted/cancelled journeys | Users don't need to keep the site open |
 | Medium | Automatic expiry of old requests and past journeys | Cleaner lists and history |
 | Medium | Identity and driver verification (college ID, licence) and an emergency contact feature | Safety |
