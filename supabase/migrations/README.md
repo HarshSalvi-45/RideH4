@@ -20,5 +20,6 @@ Every table has Row Level Security switched on, and the browser can only read da
 | 13 | `20261207090000_map_places.sql` | 21 | `places` (map locations of picked places), `save_place` |
 | 14 | `20261207100000_live_location.sql` | 21 | `ride_locations`, `share_ride_location`, `stop_ride_location`, auto-clear on complete/cancel |
 | 15 | `20261207110000_payments.sql` | 21 | `payments`, `record_payment_order` / `record_payment_paid` (service role only) |
+| 16 | `20261208090000_trust_and_safety.sql` | 22 | Auto-expiry (`expire_stale_journeys`, pg_cron every 15 min), ride OTP (`ride_boarding`, `verify_boarding_code`), ratings (`ride_ratings`, `rate_member`), refund records |
 
 New migrations: add a file with a later timestamp prefix. Never edit a migration that has already been run on a project.

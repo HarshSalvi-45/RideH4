@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { cancelParticipation, requestToJoin, respondToRequest, withdrawRequest } from "@/lib/db/rides";
+import { refundCancelledSeats } from "@/lib/payments/refunds";
 import type { FormState } from "@/types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,8 +63,12 @@ export async function cancelSeatAction(_prev: FormState, formData: FormData): Pr
   if (!UUID_RE.test(rideId)) return { status: "error", message: "Journey not found." };
   const result = await cancelParticipation(rideId);
   if (!result.ok) return { status: "error", message: result.error };
+  const refunded = await refundCancelledSeats(rideId);
   refresh(rideId);
-  return { status: "success", message: "Your seat has been cancelled." };
+  return {
+    status: "success",
+    message: refunded ? "Your seat has been cancelled and your payment refunded (test mode)." : "Your seat has been cancelled.",
+  };
 }
 
 /**

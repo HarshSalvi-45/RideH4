@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { savePlaces } from "@/lib/db/places";
+import { refundCancelledSeats } from "@/lib/payments/refunds";
 import { cancelRide, changeRideStatus, publishRide, updateRide } from "@/lib/db/rides";
 import type { FormState } from "@/types";
 import type { VehicleCategory } from "@/types/db";
@@ -122,6 +123,7 @@ export async function cancelRideAction(_prev: FormState, formData: FormData): Pr
 
   const result = await cancelRide(rideId, reason);
   if (!result.ok) return { status: "error", message: result.error };
+  await refundCancelledSeats(rideId); // test-mode refunds for passengers who had paid
 
   revalidatePath("/dashboard");
   revalidatePath(`/rides/${rideId}`);

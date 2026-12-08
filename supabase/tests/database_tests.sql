@@ -1,4 +1,4 @@
--- RideH4 · Database tests (Parts 6–19)
+-- RideH4 · Database tests (Parts 6–22)
 -- Run in Supabase: SQL Editor → New query → paste → Run.
 -- Needs all migrations (Parts 5, 6, 8, 9, 10, 13, 14, 15 and 16) and the sample accounts (npm run seed:users).
 -- Acts as a visitor, members, a publisher and the administrator to check permissions and rules.
@@ -2049,6 +2049,260 @@ begin
   perform set_config('request.jwt.claims', '', true);
   delete from public.notifications where ride_id in (select id from public.rides where description in (c_tag, 'Updated by test'));
   delete from public.rides where description in (c_tag, 'Updated by test');
+end;
+$$;
+
+-- Part 22: auto-expiry, ride OTP, ratings and refunds (tests 134-148)
+do $$
+declare
+  v_aditi uuid; v_kunal uuid; v_neha uuid;
+  v_date  date := (now() at time zone 'Asia/Kolkata')::date + 6;
+  v_ride uuid; v_old uuid; v_req uuid; v_req2 uuid; v_part uuid; v_code text; v_wrong text;
+  v_ok boolean; v_n int; v_m int; v_txt text; v_avg numeric; v_pay uuid;
+  c_tag constant text := '__rideh4_test22__';
+begin
+  delete from public.notifications where ride_id in (select id from public.rides where description = c_tag);
+  delete from public.rides where description = c_tag;
+  select id into v_aditi from public.profiles where email = 'aditi@rideh4.example';
+  select id into v_kunal from public.profiles where email = 'kunal@rideh4.example';
+  select id into v_neha  from public.profiles where email = 'neha@rideh4.example';
+
+  -- Set up: Kunal publishes, Aditi is accepted, Neha's request stays pending
+  perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  v_ride := public.publish_ride('Pune', 'Satara', v_date, '09:00', 'car', 3, 112, 112000, c_tag, '[]'::jsonb);
+  v_old  := public.publish_ride('Pune', 'Satara', v_date, '10:00', 'car', 3, 112, 112000, c_tag, '[]'::jsonb);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  v_req := public.request_to_join(v_ride, 0, 1, 1, null);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_neha, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  v_req2 := public.request_to_join(v_old, 0, 1, 1, null);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.respond_to_join_request(v_req, true, null);
+  execute 'reset role';
+  select id into v_part from public.ride_participants where join_request_id = v_req;
+
+  -- 134 A boarding code is created for the new passenger
+  select code into v_code from public.ride_boarding where participant_id = v_part;
+  perform pg_temp.rec('134 OTP: a 4-digit boarding code is created when a request is accepted', v_code ~ '^[0-9]{4}$', v_code);
+
+  -- 135 Passenger sees their own code; the driver can't read codes directly or through the status function
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select code into v_txt from public.my_boarding_code(v_ride);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_n from public.ride_boarding_status(v_ride);
+    begin
+      select count(*) into v_m from public.ride_boarding;
+      v_m := -1;
+    exception when insufficient_privilege then v_m := 0;
+    end;
+    execute 'reset role';
+    perform pg_temp.rec('135 OTP: passenger sees own code; driver sees status only, never the table', v_txt = v_code and v_n = 1 and v_m = 0,
+      format('passenger code ok %s, status rows %s, direct read %s', v_txt = v_code, v_n, case when v_m = 0 then 'blocked' else 'allowed' end));
+  exception when others then execute 'reset role'; perform pg_temp.rec('135 OTP: passenger sees own code; driver sees status only, never the table', false, sqlerrm);
+  end;
+
+  -- 136 Another member can't see Aditi's code or check codes
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_neha, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_n from public.my_boarding_code(v_ride);
+    select count(*) into v_m from public.ride_boarding_status(v_ride);
+    begin
+      perform public.verify_boarding_code(v_part, v_code);
+      v_ok := false;
+    exception when others then v_ok := true;
+    end;
+    execute 'reset role';
+    perform pg_temp.rec('136 OTP: other members can''t see or check codes', v_n = 0 and v_m = 0 and v_ok, format('code rows %s, status rows %s, verify refused %s', v_n, v_m, v_ok));
+  exception when others then execute 'reset role'; perform pg_temp.rec('136 OTP: other members can''t see or check codes', false, sqlerrm);
+  end;
+
+  -- 137 Wrong code is refused and counted; right code boards the passenger and notifies them
+  begin
+    v_wrong := lpad(((v_code::int + 1) % 10000)::text, 4, '0');
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_ok := public.verify_boarding_code(v_part, v_wrong);
+    execute 'reset role';
+    select failed_attempts into v_n from public.ride_boarding where participant_id = v_part;
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    v_ok := (not v_ok) and public.verify_boarding_code(v_part, v_code);
+    execute 'reset role';
+    select count(*) into v_m from public.notifications where user_id = v_aditi and ride_id = v_ride and type = 'boarded';
+    perform pg_temp.rec('137 OTP: wrong code refused and counted, right code boards and notifies', v_ok and v_n = 1 and v_m = 1,
+      format('ok %s, failed attempts %s, notifications %s', v_ok, v_n, v_m));
+  exception when others then execute 'reset role'; perform pg_temp.rec('137 OTP: wrong code refused and counted, right code boards and notifies', false, sqlerrm);
+  end;
+
+  -- 138 Five wrong codes lock checking
+  begin
+    update public.ride_boarding set boarded_at = null, failed_attempts = 5 where participant_id = v_part;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.verify_boarding_code(v_part, v_code);
+      v_ok := false;
+    exception when others then v_ok := sqlerrm like 'Too many wrong codes%';
+    end;
+    execute 'reset role';
+    update public.ride_boarding set failed_attempts = 0 where participant_id = v_part;
+    perform pg_temp.rec('138 OTP: after 5 wrong codes, checking is locked', v_ok, null);
+  exception when others then execute 'reset role'; perform pg_temp.rec('138 OTP: after 5 wrong codes, checking is locked', false, sqlerrm);
+  end;
+
+  -- 139 Ratings are refused before the journey is completed
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.rate_member(v_ride, v_kunal, 5, 'Too early');
+      v_ok := false;
+    exception when others then v_ok := sqlerrm like '%only after the journey is marked completed%';
+    end;
+    execute 'reset role';
+    perform pg_temp.rec('139 Ratings: refused before the journey is completed', v_ok, null);
+  exception when others then execute 'reset role'; perform pg_temp.rec('139 Ratings: refused before the journey is completed', false, sqlerrm);
+  end;
+
+  -- Move both test journeys into the past (direct update, as the data owner)
+  update public.rides set departure_date = (now() at time zone 'Asia/Kolkata')::date - 2 where id in (v_ride, v_old);
+
+  -- 140 Expiry: departed journey left open expires, pending request expires, both people notified
+  begin
+    v_n := public.expire_stale_journeys();
+    select status::text into v_txt from public.rides where id = v_old;
+    select count(*) into v_m from public.join_requests where id = v_req2 and status = 'expired';
+    select count(*) + v_m * 10 into v_m from public.notifications
+     where ride_id = v_old and type in ('ride_expired', 'request_expired');
+    perform pg_temp.rec('140 Expiry: old journey and its pending request expire, publisher and passenger notified',
+      v_txt = 'expired' and v_m = 12, format('journey %s, request expired + notifications code %s, rows changed %s', v_txt, v_m, v_n));
+  exception when others then perform pg_temp.rec('140 Expiry: old journey and its pending request expire, publisher and passenger notified', false, sqlerrm);
+  end;
+
+  -- 141 Expiry is safe to run again and members can't expire someone else's future journey by calling it
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_neha, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_n := public.expire_stale_journeys();
+    execute 'reset role';
+    select count(*) into v_m from public.rides where status = 'expired'
+      and (departure_date + departure_time) + interval '24 hours' > (now() at time zone 'Asia/Kolkata');
+    perform pg_temp.rec('141 Expiry: running it again changes nothing new and never expires future journeys', v_m = 0,
+      format('future journeys expired: %s', v_m));
+  exception when others then execute 'reset role'; perform pg_temp.rec('141 Expiry: running it again changes nothing new and never expires future journeys', false, sqlerrm);
+  end;
+
+  -- 142 An expired journey can still be marked completed by its publisher; the live location is cleared
+  begin
+    update public.rides set status = 'expired' where id = v_ride;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    perform public.complete_ride(v_ride);
+    execute 'reset role';
+    select status::text into v_txt from public.rides where id = v_ride;
+    perform pg_temp.rec('142 Expiry: an expired journey can still be marked completed', v_txt = 'completed', v_txt);
+  exception when others then execute 'reset role'; perform pg_temp.rec('142 Expiry: an expired journey can still be marked completed', false, sqlerrm);
+  end;
+
+  -- 143 Codes are hidden once the journey is over
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_n from public.my_boarding_code(v_ride);
+    execute 'reset role';
+    perform pg_temp.rec('143 OTP: the code is no longer shown after the journey is completed', v_n = 0, null);
+  exception when others then execute 'reset role'; perform pg_temp.rec('143 OTP: the code is no longer shown after the journey is completed', false, sqlerrm);
+  end;
+
+  -- 144 Passenger rates the driver; driver rates the passenger; summary updates; ratee notified once
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    perform public.rate_member(v_ride, v_kunal, 4, 'Smooth drive');
+    perform public.rate_member(v_ride, v_kunal, 5, 'Smooth drive, on time');   -- rating again updates it
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kunal, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    perform public.rate_member(v_ride, v_aditi, 5, null);
+    execute 'reset role';
+    select count(*) into v_n from public.ride_ratings where ride_id = v_ride;
+    select stars into v_m from public.ride_ratings where ride_id = v_ride and rater_id = v_aditi;
+    select count(*) into v_txt from public.notifications where ride_id = v_ride and type = 'rating_received';
+    perform pg_temp.rec('144 Ratings: both sides rate, re-rating updates, one notification each', v_n = 2 and v_m = 5 and v_txt = '2',
+      format('ratings %s, Aditi''s stars %s, notifications %s', v_n, v_m, v_txt));
+  exception when others then execute 'reset role'; perform pg_temp.rec('144 Ratings: both sides rate, re-rating updates, one notification each', false, sqlerrm);
+  end;
+
+  -- 145 Ratings rules: no self-rating, no rating people who weren't on the journey, 1-5 stars only
+  v_n := 0;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin perform public.rate_member(v_ride, v_aditi, 5, null); exception when others then v_n := v_n + 1; end;
+  begin perform public.rate_member(v_ride, v_neha, 5, null); exception when others then v_n := v_n + 1; end;
+  begin perform public.rate_member(v_ride, v_kunal, 6, null); exception when others then v_n := v_n + 1; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_neha, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin perform public.rate_member(v_ride, v_kunal, 1, null); exception when others then v_n := v_n + 1; end;
+  begin insert into public.ride_ratings (ride_id, rater_id, ratee_id, stars) values (v_ride, v_neha, v_kunal, 1);
+  exception when others then v_n := v_n + 1; end;
+  execute 'reset role';
+  perform pg_temp.rec('145 Ratings: self, outsiders, 6 stars and direct inserts are refused', v_n = 5, format('%s of 5 refused', v_n));
+
+  -- 146 Visitors see the average, not the reviews table
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    execute 'set local role anon';
+    select average, ratings into v_avg, v_n from public.member_rating_summary(v_kunal);
+    begin
+      select count(*) into v_m from public.ride_ratings;
+      v_m := -1;
+    exception when insufficient_privilege then v_m := 0;
+    end;
+    execute 'reset role';
+    perform pg_temp.rec('146 Ratings: visitors see the average only', v_avg is not null and v_n >= 1 and v_m = 0,
+      format('average %s from %s, table read %s', v_avg, v_n, case when v_m = 0 then 'blocked' else 'allowed' end));
+  exception when others then execute 'reset role'; perform pg_temp.rec('146 Ratings: visitors see the average only', false, sqlerrm);
+  end;
+
+  -- 147 Refunds: only the server (service role) can record them; members can't
+  begin
+    insert into public.payments (participant_id, ride_id, passenger_id, publisher_id, amount_paise, order_id, payment_id, status, paid_at)
+    values (v_part, v_ride, v_aditi, v_kunal, 56000, 'order_test22_' || substr(md5(random()::text), 1, 8), 'pay_test22_' || substr(md5(random()::text), 1, 8), 'paid', now())
+    returning id into v_pay;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_aditi, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.record_payment_refunded(v_pay, 'rfnd_fake');
+      v_ok := false;
+    exception when insufficient_privilege then v_ok := true;
+    end;
+    execute 'reset role';
+    execute 'set local role service_role';
+    perform public.record_payment_refunded(v_pay, 'rfnd_test22');
+    execute 'reset role';
+    select status into v_txt from public.payments where id = v_pay;
+    select count(*) into v_n from public.notifications where user_id = v_aditi and ride_id = v_ride and type = 'payment_refunded';
+    perform pg_temp.rec('147 Refunds: members can''t record refunds; the server can, and the passenger is notified',
+      v_ok and v_txt = 'refunded' and v_n = 1, format('member refused %s, status %s, notifications %s', v_ok, v_txt, v_n));
+  exception when others then execute 'reset role'; perform pg_temp.rec('147 Refunds: members can''t record refunds; the server can, and the passenger is notified', false, sqlerrm);
+  end;
+
+  -- Clean up
+  perform set_config('request.jwt.claims', '', true);
+  delete from public.notifications where ride_id in (select id from public.rides where description = c_tag);
+  delete from public.rides where description = c_tag;
 end;
 $$;
 

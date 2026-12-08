@@ -39,3 +39,21 @@ export function signatureValid(orderId: string, paymentId: string, signature: st
   const b = Buffer.from(String(signature));
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/** Full refund of a captured test-mode payment. Returns the refund id. */
+export async function refundPayment(paymentId: string): Promise<string> {
+  const cfg = razorpayConfig();
+  if (!cfg) throw new Error("not configured");
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Basic " + Buffer.from(`${cfg.keyId}:${cfg.secret}`).toString("base64"),
+    },
+    body: JSON.stringify({ speed: "normal" }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Razorpay refund failed (${res.status})`);
+  const j = (await res.json()) as { id: string };
+  return j.id;
+}

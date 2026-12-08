@@ -51,7 +51,7 @@ export function StatusActions({
       text: "Take requests again. The journey goes back to Published (or Full if no seat is free).",
     });
   }
-  if (departed && (status === "open" || status === "full" || status === "confirmed")) {
+  if (departed && (status === "open" || status === "full" || status === "confirmed" || status === "expired")) {
     options.push({
       key: "complete",
       label: "Mark as completed",

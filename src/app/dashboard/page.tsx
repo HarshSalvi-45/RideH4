@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { expireStale } from "@/lib/db/trust";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CirclePlus, Search, ShieldCheck, UserRound } from "lucide-react";
@@ -32,6 +33,7 @@ function greeting(): string {
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { id, profile } = await requireUser("/dashboard");
+  await expireStale();
   const params = await searchParams;
   const firstName = profile.full_name.split(" ")[0];
   const isAdmin = profile.role === "admin";

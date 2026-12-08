@@ -119,6 +119,7 @@ Then follow **section 4** to create the database and fill in `.env.local`.
    | 13 | `20261207090000_map_places.sql` | Saved map locations for picked places |
    | 14 | `20261207100000_live_location.sql` | Live location sharing |
    | 15 | `20261207110000_payments.sql` | Razorpay test-mode payment records |
+   | 16 | `20261208090000_trust_and_safety.sql` | Auto-expiry, ride OTP, ratings, refunds |
 
    If the editor warns about "destructive operations", that is expected (the files replace functions and policies); choose *Run*.
 4. **Auth settings** (*Authentication → Providers → Email*): keep Email enabled. For a classroom demo you may turn **off** "Confirm email" so new accounts can log in immediately (fictional addresses cannot receive mail).
@@ -198,5 +199,6 @@ The step-by-step presentation script is in `documentation/20-demo-script.md`.
 - **Real (added in Part 21):** route maps and place picking (OpenStreetMap, Leaflet), road distances (public OSRM demo server), live location shared from the driver's browser GPS, online payment of a passenger's agreed share through **Razorpay test mode**, and hosting on Vercel.
 - **Simulated / limited:** payments use test mode only (no real money; live keys are refused by the code), all users and journeys are fictional, the free map and routing services have no uptime guarantee (the app falls back to straight lines and estimates).
 - **Not included:** refunds, payouts to drivers, SMS/email/push notifications (in-app only), identity or driver verification, ratings and reviews.
-- Details: `documentation/22-maps-gps-payments.md`.
+- **Added in Part 22:** ride OTP (boarding code checked by the driver), ratings and reviews, automatic expiry of old journeys and requests, test-mode refunds when a paid seat is cancelled, an emergency 112 / share-trip card, a Content-Security-Policy and a sitemap.
+- Details: `documentation/22-maps-gps-payments.md` and `documentation/23-trust-and-safety.md`.
 - See *Known limitations* and *Future enhancements* in `documentation/21-project-handover.md`.

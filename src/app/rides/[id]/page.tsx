@@ -21,6 +21,11 @@ import { getRideLocation } from "@/lib/db/location";
 import { getRidePayments } from "@/lib/db/payments";
 import { razorpayConfig } from "@/lib/payments/razorpay";
 import { PassengerPaymentCard, PublisherPaymentsCard } from "@/components/payments/PaymentCard";
+import { BoardingCodeCard } from "@/components/trust/BoardingCodeCard";
+import { BoardingCheck } from "@/components/trust/BoardingCheck";
+import { RateMember } from "@/components/trust/RateMember";
+import { SafetyCard } from "@/components/trust/SafetyCard";
+import { expireStale, getBoardingStatus, getMyBoardingCode, getMyRatings, getRatingSummary, getRecentReviews } from "@/lib/db/trust";
 import { routePoints } from "@/lib/db/places";
 import { Alert } from "@/components/ui/Alert";
 import { ButtonLink } from "@/components/ui/Button";
@@ -68,6 +73,7 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   const flags = await searchParams;
   if (!UUID_RE.test(id)) notFound();
 
+  await expireStale();
   const [current, rideRes] = await Promise.all([getCurrentUser(), getRide(id)]);
   if (!rideRes.ok) {
     return (
@@ -125,25 +131,39 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   // Payments (Razorpay test mode): passengers pay their agreed share; the publisher sees who paid
   const showPayments = ride.status !== "cancelled" && (isPublisher || Boolean(mySeat));
   const payments = showPayments ? await getRidePayments(id) : [];
-  let payPassengers: { participantId: string; name: string; amountPaise: number }[] = [];
-  if (showPayments && isPublisher) {
+  let payPassengers: { participantId: string; passengerId: string; name: string; amountPaise: number; part: string }[] = [];
+  if (isPublisher) {
     const supabase = await createClient();
     const { data: parts } = await supabase
       .from("ride_participants")
-      .select("id, passenger_id, agreed_contribution_paise")
+      .select("id, passenger_id, agreed_contribution_paise, pickup_index, dropoff_index, seats")
       .eq("ride_id", id)
       .eq("status", "confirmed");
-    const list = (parts ?? []) as { id: string; passenger_id: string; agreed_contribution_paise: number }[];
+    const list = (parts ?? []) as { id: string; passenger_id: string; agreed_contribution_paise: number; pickup_index: number; dropoff_index: number; seats: number }[];
     if (list.length) {
       const { data: people } = await supabase.from("public_profiles").select("id, display_name").in("id", list.map((p) => p.passenger_id));
       const nm = new Map(((people ?? []) as { id: string; display_name: string }[]).map((p) => [p.id, p.display_name]));
-      payPassengers = list.map((p) => ({ participantId: p.id, name: nm.get(p.passenger_id) ?? "A passenger", amountPaise: p.agreed_contribution_paise }));
+      payPassengers = list.map((p) => ({
+        participantId: p.id,
+        passengerId: p.passenger_id,
+        name: nm.get(p.passenger_id) ?? "A passenger",
+        amountPaise: p.agreed_contribution_paise,
+        part: `${names[p.pickup_index] ?? ""} → ${names[p.dropoff_index] ?? ""} · ${p.seats} ${p.seats === 1 ? "seat" : "seats"}`,
+      }));
     }
   }
+  // Part 22: ride OTP, safety, ratings
+  const departMs = new Date(`${ride.departure_date}T${ride.departure_time.slice(0, 5)}:00+05:30`).getTime();
+  const nearTrip = Date.now() > departMs - 6 * 3600_000 && Date.now() < departMs + 24 * 3600_000;
+  const myCode = activeTrip && mySeat ? await getMyBoardingCode(id) : null;
+  const boarding = activeTrip && isPublisher && payPassengers.length ? await getBoardingStatus(id) : {};
+  const rateable = ride.status === "completed" && current && (isPublisher ? payPassengers.length > 0 : Boolean(mySeat));
+  const myRatings = rateable && current ? await getMyRatings(id, current.id) : {};
+  const [publisherRating, publisherReviews] = await Promise.all([getRatingSummary(ride.publisher_id), current ? getRecentReviews(ride.publisher_id) : Promise.resolve([])]);
   const upcoming = `${ride.departure_date} ${ride.departure_time.slice(0, 5)}` > `${now.date} ${now.time}`;
   const canChange = isPublisher && ["open", "full"].includes(ride.status) && upcoming;
   // Part 15: status management (confirm, reopen, complete, cancel) for the publisher
-  const canManage = isPublisher && ["open", "full", "confirmed"].includes(ride.status);
+  const canManage = isPublisher && ["open", "full", "confirmed", "expired"].includes(ride.status);
   const unavailableKey = !["open", "full"].includes(ride.status) ? ride.status : !upcoming ? "departed" : ride.status === "full" ? "full" : null;
   const unavailable = unavailableKey ? UNAVAILABLE[unavailableKey] : undefined;
 
@@ -357,6 +377,66 @@ export default async function RidePage({ params, searchParams }: { params: Promi
             </div>
           </Card>
 
+          {myCode ? <BoardingCodeCard code={myCode.code} boardedAt={myCode.boarded_at} /> : null}
+
+          {activeTrip && isPublisher && payPassengers.length ? (
+            <Card className="grid gap-3">
+              <CardTitle>Passengers and ride OTP</CardTitle>
+              <p className="text-sm text-gray-600">When each passenger gets in, ask for their 4-digit ride OTP and enter it here.</p>
+              <ul className="grid gap-3">
+                {payPassengers.map((p) => (
+                  <BoardingCheck
+                    key={p.participantId}
+                    rideId={id}
+                    participantId={p.participantId}
+                    name={p.name}
+                    part={p.part}
+                    boardedAt={boarding[p.participantId]?.boarded_at ?? null}
+                    locked={boarding[p.participantId]?.locked ?? false}
+                  />
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {activeTrip && nearTrip && (isPublisher || mySeat) ? (
+            <SafetyCard
+              summary={`${names[0]} → ${names[last]} on ${formatDay(ride.departure_date)} at ${formatClock(ride.departure_time)}${isPublisher ? "" : `, driver ${ride.publisher_name}`}`}
+              rideUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? "https://rideh4.vercel.app"}/rides/${id}`}
+            />
+          ) : null}
+
+          {rateable ? (
+            <Card className="grid gap-3">
+              <CardTitle>Rate your trip</CardTitle>
+              <p className="text-sm text-gray-600">Ratings help other members travel with people they can trust.</p>
+              <ul className="grid gap-3">
+                {isPublisher ? (
+                  payPassengers.map((p) => (
+                    <RateMember
+                      key={p.passengerId}
+                      rideId={id}
+                      rateeId={p.passengerId}
+                      name={p.name}
+                      role="passenger"
+                      initialStars={myRatings[p.passengerId]?.stars}
+                      initialComment={myRatings[p.passengerId]?.comment}
+                    />
+                  ))
+                ) : (
+                  <RateMember
+                    rideId={id}
+                    rateeId={ride.publisher_id}
+                    name={ride.publisher_name}
+                    role="driver"
+                    initialStars={myRatings[ride.publisher_id]?.stars}
+                    initialComment={myRatings[ride.publisher_id]?.comment}
+                  />
+                )}
+              </ul>
+            </Card>
+          ) : null}
+
           {liveRole ? (
             <LiveLocationCard
               rideId={id}
@@ -481,7 +561,7 @@ export default async function RidePage({ params, searchParams }: { params: Promi
         {/* Side column */}
         <div className="grid content-start gap-6">
           {joinPanel}
-          <PublisherCard summary={summary} isYou={isPublisher} />
+          <PublisherCard summary={summary} isYou={isPublisher} rating={publisherRating} reviews={publisherReviews} />
           {canManage ? (
             <Card className="grid gap-3">
               <CardTitle>Manage journey</CardTitle>

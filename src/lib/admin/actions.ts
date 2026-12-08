@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
 import { runModeration, type ModerationKind } from "@/lib/db/admin";
+import { refundCancelledSeats } from "@/lib/payments/refunds";
 import type { FormState } from "@/types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +32,7 @@ export async function moderateAction(_prev: FormState, formData: FormData): Prom
 
   const result = await runModeration(kind, targetId, reason);
   if (!result.ok) return { status: "error", message: result.error };
+  if (kind === "remove_journey") await refundCancelledSeats(targetId);
 
   revalidatePath("/admin");
   return { status: "success", message: DONE[kind] };
