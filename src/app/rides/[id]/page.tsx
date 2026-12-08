@@ -127,10 +127,12 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   const now = nowInIndia();
   const activeTrip = ["open", "full", "confirmed"].includes(ride.status);
   const liveRole: "driver" | "passenger" | null = !activeTrip ? null : isPublisher ? "driver" : mySeat ? "passenger" : null;
-  const liveInitial = liveRole ? await getRideLocation(id) : null;
   // Payments (Razorpay test mode): passengers pay their agreed share; the publisher sees who paid
   const showPayments = ride.status !== "cancelled" && (isPublisher || Boolean(mySeat));
-  const payments = showPayments ? await getRidePayments(id) : [];
+  const [liveInitial, payments] = await Promise.all([
+    liveRole ? getRideLocation(id) : Promise.resolve(null),
+    showPayments ? getRidePayments(id) : Promise.resolve([]),
+  ]);
   let payPassengers: { participantId: string; passengerId: string; name: string; amountPaise: number; part: string }[] = [];
   if (isPublisher) {
     const supabase = await createClient();
@@ -155,11 +157,14 @@ export default async function RidePage({ params, searchParams }: { params: Promi
   // Part 22: ride OTP, safety, ratings
   const departMs = new Date(`${ride.departure_date}T${ride.departure_time.slice(0, 5)}:00+05:30`).getTime();
   const nearTrip = Date.now() > departMs - 6 * 3600_000 && Date.now() < departMs + 24 * 3600_000;
-  const myCode = activeTrip && mySeat ? await getMyBoardingCode(id) : null;
-  const boarding = activeTrip && isPublisher && payPassengers.length ? await getBoardingStatus(id) : {};
   const rateable = ride.status === "completed" && current && (isPublisher ? payPassengers.length > 0 : Boolean(mySeat));
-  const myRatings = rateable && current ? await getMyRatings(id, current.id) : {};
-  const [publisherRating, publisherReviews] = await Promise.all([getRatingSummary(ride.publisher_id), current ? getRecentReviews(ride.publisher_id) : Promise.resolve([])]);
+  const [myCode, boarding, myRatings, publisherRating, publisherReviews] = await Promise.all([
+    activeTrip && mySeat ? getMyBoardingCode(id) : Promise.resolve(null),
+    activeTrip && isPublisher && payPassengers.length ? getBoardingStatus(id) : Promise.resolve({} as Awaited<ReturnType<typeof getBoardingStatus>>),
+    rateable && current ? getMyRatings(id, current.id) : Promise.resolve({} as Awaited<ReturnType<typeof getMyRatings>>),
+    getRatingSummary(ride.publisher_id),
+    current ? getRecentReviews(ride.publisher_id) : Promise.resolve([]),
+  ]);
   const upcoming = `${ride.departure_date} ${ride.departure_time.slice(0, 5)}` > `${now.date} ${now.time}`;
   const canChange = isPublisher && ["open", "full"].includes(ride.status) && upcoming;
   // Part 15: status management (confirm, reopen, complete, cancel) for the publisher
