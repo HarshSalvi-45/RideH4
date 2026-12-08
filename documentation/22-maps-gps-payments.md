@@ -16,6 +16,7 @@ Added on 7–8 December 2026, after the Part 20 handover. Live site: https://rid
 - On an active journey (published, full or confirmed), from 3 hours before departure until 24 hours after, the driver can tap **Share my live location**. The browser sends its position every 10 seconds while the page is open.
 - Only the driver, confirmed passengers and administrators can read it (Row Level Security). Only the latest position is stored; it is deleted when the driver stops sharing or the journey is completed or cancelled. Passengers get a "Live location shared" notification.
 - Needs HTTPS and the browser's location permission (works on the live site and on localhost).
+- It is the device's **real** location. Because the sample accounts' passwords are public, stop sharing (or complete the test journey) after demonstrating it.
 
 ## Payments (Razorpay test mode)
 - A confirmed passenger sees **Pay ₹… (test mode)** for their agreed share. The server creates a Razorpay order for exactly that amount, Razorpay Checkout opens, and after payment the server checks Razorpay's signature before recording it with the service-role key.
@@ -29,4 +30,4 @@ Added on 7–8 December 2026, after the Part 20 handover. Live site: https://rid
 | Journey map with road route and highlighted part | Pass |
 | Map picker: search "Panchgani", road distance filled (102 km) | Pass |
 | Payment as Aditi, ₹560 via Razorpay test Netbanking | Pass: recorded `pay_…`, Kunal sees "Paid ₹560" |
-| Live location: share button and permission flow | Share starts; position test pending browser permission |
+| Live location (8 Dec): Kunal shares from the laptop browser, Aditi views | Pass: Aditi saw "Live · updated 21 seconds ago" with Kunal's marker; completing the journey deleted the stored position (0 rows) |

@@ -83,6 +83,7 @@ export function LiveLocationCard({ rideId, role, driverName, points, initial }: 
     lastSent.current = 0;
     watchId.current = navigator.geolocation.watchPosition(
       async (pos) => {
+        setError("");
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy_m: Math.round(pos.coords.accuracy), updated_at: new Date().toISOString() };
         setLoc(p);
         if (Date.now() - lastSent.current < SEND_EVERY_MS) return;
@@ -95,15 +96,16 @@ export function LiveLocationCard({ rideId, role, driverName, points, initial }: 
         }
       },
       (err) => {
-        setError(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission was refused. Allow location for this site in your browser settings, then try again."
-            : "Couldn't get your location. Check that location (GPS) is turned on.",
-        );
-        stopWatching();
-        setSharing(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setError("Location permission was refused. Allow location for this site in your browser settings, then try again.");
+          stopWatching();
+          setSharing(false);
+          return;
+        }
+        // Slow or no GPS fix yet: keep trying, just tell the driver
+        setError("Still waiting for your location. Check that location (GPS) is turned on.");
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 60000 },
     );
   }
 
@@ -125,18 +127,18 @@ export function LiveLocationCard({ rideId, role, driverName, points, initial }: 
           <CardTitle>Live location</CardTitle>
           <p className="mt-1 text-sm text-gray-500">
             {role === "driver"
-              ? "Share where you are so your passengers can see you coming. Only confirmed passengers can see it."
+              ? "Share where you are so your passengers can see you coming. Only confirmed passengers can see it. This is your device's real location."
               : `Where ${driverName} is right now, when they choose to share it.`}
           </p>
         </div>
         {role === "driver" ? (
-          sharing ? (
+          sharing || loc ? (
             <Button variant="secondary" onClick={stop} icon={<Square aria-hidden="true" className="size-4" />}>
               Stop sharing
             </Button>
           ) : (
             <Button onClick={start} icon={<LocateFixed aria-hidden="true" className="size-4" />}>
-              {loc ? "Resume sharing" : "Share my live location"}
+              Share my live location
             </Button>
           )
         ) : null}
